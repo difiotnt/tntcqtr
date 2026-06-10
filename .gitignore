@@ -1,0 +1,22 @@
+# Build artifacts
+build/
+cmake-build-*/
+out/
+
+# macOS
+.DS_Store
+*.dmg
+
+# IDE
+.vs/
+.vscode/
+*.suo
+*.user
+*.sln.docstates
+
+# OS junk
+Thumbs.db
+Desktop.ini
+
+# Hermes
+.hmes/

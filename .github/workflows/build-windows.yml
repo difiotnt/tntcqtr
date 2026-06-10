@@ -1,0 +1,65 @@
+name: Build Windows VST3 x64
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -G "Visual Studio 17 2022" -A x64
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target tnt_cq_transientr_VST3 -j
+
+      - name: Prepare package
+        shell: pwsh
+        run: |
+          $pluginDir = "build/tnt_cq_transientr_artefacts/Release/VST3/TNT CQ TRANSIENT RECORDWORKS.vst3"
+          if (-not (Test-Path $pluginDir)) {
+            Write-Error "VST3 plugin not found at $pluginDir"
+            exit 1
+          }
+
+          # Create package folder
+          New-Item -ItemType Directory -Path "package" -Force
+          Copy-Item -Path $pluginDir -Destination "package/" -Recurse
+
+          # Create zip
+          Compress-Archive -Path "package/TNT CQ TRANSIENT RECORDWORKS.vst3" -DestinationPath "TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3
+          path: TNT_CQ_TRANSIENT RECORDWORKS_Win_x64_VST3.zip
+
+  create-release:
+    needs: build-windows
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip"
+          generate_release_notes: true
+          draft: false
+          prerelease: false
