@@ -9,6 +9,8 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      JUCE_COPY_PLUGIN_AFTER_BUILD: FALSE
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,32 +19,35 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -G "Visual Studio 17 2022" -A x64
+        run: cmake -B build -A x64 -DJUCE_COPY_PLUGIN_AFTER_BUILD=FALSE
 
       - name: Build VST3
-        run: cmake --build build --config Release --target tnt_cq_transientr_VST3 -j
+        run: cmake --build build --config Release -j
+
+      - name: List build artifacts
+        shell: pwsh
+        run: |
+          Write-Host "=== Build tree ==="
+          Get-ChildItem -Path "build" -Recurse -Filter "*.vst3" | ForEach-Object {
+            Write-Host "VST3: $($_.FullName)"
+          }
 
       - name: Prepare package
         shell: pwsh
         run: |
-          $pluginDir = "build/tnt_cq_transientr_artefacts/Release/VST3/TNT CQ TRANSIENT RECORDWORKS.vst3"
-          if (-not (Test-Path $pluginDir)) {
-            Write-Error "VST3 plugin not found at $pluginDir"
+          $vst3 = Get-ChildItem -Path "build" -Recurse -Filter "*.vst3" | Select-Object -First 1
+          if (-not $vst3) {
+            Write-Error "No .vst3 found in build tree!"
             exit 1
           }
-
-          # Create package folder
-          New-Item -ItemType Directory -Path "package" -Force
-          Copy-Item -Path $pluginDir -Destination "package/" -Recurse
-
-          # Create zip
-          Compress-Archive -Path "package/TNT CQ TRANSIENT RECORDWORKS.vst3" -DestinationPath "TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip"
+          Write-Host "Packaging: $($vst3.FullName)"
+          Compress-Archive -Path $vst3.FullName -DestinationPath "TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3
-          path: TNT_CQ_TRANSIENT RECORDWORKS_Win_x64_VST3.zip
+          path: TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip
 
   create-release:
     needs: build-windows
@@ -61,5 +66,3 @@ jobs:
         with:
           files: "TNT_CQ_TRANSIENT_RECORDWORKS_Win_x64_VST3.zip"
           generate_release_notes: true
-          draft: false
-          prerelease: false
